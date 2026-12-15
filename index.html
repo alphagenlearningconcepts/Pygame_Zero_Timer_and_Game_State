@@ -1,0 +1,1483 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pygame Zero — Timer &amp; Game State | Alphagen Learning</title>
+
+  <!-- Google Fonts: Poppins & Fira Code -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@500;600;700&family=Poppins:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- FontAwesome & Canvas Confetti CDN -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Poppins', 'sans-serif'],
+            mono: ['Fira Code', 'monospace']
+          },
+          colors: {
+            alphagen: {
+              purple: '#5E48C4',
+              purpleDark: '#4A3AAD',
+              purpleMid: '#7B6ED4',
+              purplePale: '#EAE7FE',
+              purpleGhost: '#F5F4FF',
+              yellow: '#FFD071',
+              yellowDark: '#E6B84A',
+              yellowPale: '#FFF3CC',
+              nearBlack: '#1A1A1A',
+              darkGrey: '#404048',
+              midGrey: '#888896',
+              lightGrey: '#F2F2F4',
+              cyan: '#59E4FB',
+              cyanDark: '#055F6E',
+              cyanPale: '#E0FAFE',
+              coral: '#ED5661',
+              coralDark: '#993040',
+              coralPale: '#FFF0F1'
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      margin: 0;
+      padding: 12px;
+      background-color: #0f081d;
+      font-family: 'Poppins', sans-serif;
+      color: #1A1A1A;
+      overflow-x: hidden;
+      user-select: none;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .stage-wrapper {
+      width: 100%;
+      max-width: 1280px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .slide-stage {
+      width: 1280px;
+      height: 720px;
+      margin: 0 auto;
+      position: relative;
+      overflow: hidden;
+      box-sizing: border-box;
+      background-color: #ffffff;
+      border-radius: 28px;
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+      border: 1px solid #EAE7FE;
+      transform-origin: top center;
+    }
+
+    .slide-panel {
+      width: 1280px;
+      height: 720px;
+      padding: 68px 44px 20px 44px;
+      display: none;
+      flex-direction: column;
+      justify-content: space-between;
+      position: absolute;
+      top: 0;
+      left: 0;
+      z-index: 1;
+      box-sizing: border-box;
+      background: #ffffff;
+    }
+
+    .slide-panel.active {
+      display: flex;
+      animation: slideInSmooth 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    @keyframes slideInSmooth {
+      from { opacity: 0; transform: scale(0.985) translateY(10px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    .btn-interactive {
+      cursor: pointer;
+      transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .btn-interactive:hover {
+      transform: translateY(-2px) scale(1.02);
+      box-shadow: 0 10px 20px -5px rgba(94, 72, 196, 0.3);
+    }
+    .btn-interactive:active {
+      transform: translateY(1px) scale(0.98);
+    }
+
+    .nav-bar {
+      width: 1280px;
+      margin: 12px auto 8px auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0 16px;
+      transform-origin: top center;
+    }
+
+    .nav-btn {
+      background: #2A1C68;
+      color: #FFD071;
+      border: 2px solid #5E48C4;
+      padding: 10px 24px;
+      border-radius: 14px;
+      font-family: 'Poppins', sans-serif;
+      font-weight: 700;
+      font-size: 15px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.2s ease;
+    }
+    .nav-btn:hover:not(:disabled) {
+      background: #5E48C4;
+      color: #ffffff;
+      transform: scale(1.04);
+    }
+    .nav-btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+    .nav-btn.finish-btn {
+      background: #FFD071;
+      color: #1A1A1A;
+      border-color: #FFD071;
+      animation: pulseFinish 1.6s infinite alternate;
+    }
+
+    @keyframes pulseFinish {
+      0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255, 208, 113, 0.6); }
+      100% { transform: scale(1.05); box-shadow: 0 0 16px 4px rgba(255, 208, 113, 0.4); }
+    }
+
+    .dot-indicator {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #2A1C68;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .dot-indicator.active {
+      background: #FFD071;
+      width: 24px;
+      border-radius: 10px;
+    }
+
+    .spark-wavy-underline {
+      position: relative;
+      display: inline-block;
+      color: #5E48C4;
+    }
+    .spark-wavy-underline::after {
+      content: '';
+      position: absolute;
+      left: 0;
+      bottom: -6px;
+      width: 100%;
+      height: 12px;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 4' preserveAspectRatio='none'%3E%3Cpath d='M0 2 Q 5 0, 10 2 T 20 2' fill='none' stroke='%23FFD071' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E");
+      background-repeat: repeat-x;
+      background-size: 20px 12px;
+    }
+
+    .quiz-option {
+      background: #ffffff;
+      border: 2px solid #EAE7FE;
+      border-radius: 16px;
+      padding: 11px 16px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #1A1A1A;
+      cursor: pointer;
+      transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      text-align: left;
+    }
+    .quiz-option:hover {
+      border-color: #5E48C4;
+      background: #F5F4FF;
+      transform: translateX(3px);
+    }
+    .quiz-option.selected-correct {
+      background: #f0fdf4 !important;
+      border-color: #22c55e !important;
+      color: #14532d !important;
+    }
+    .quiz-option.selected-wrong {
+      background: #FFF0F1 !important;
+      border-color: #ED5661 !important;
+      color: #993040 !important;
+    }
+
+    .game-grid-bg {
+      background-color: #0b1329;
+      background-image: linear-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+                        linear-gradient(90deg, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+      background-size: 20px 20px;
+    }
+
+    .pygame-window {
+      background: #0b1329;
+      border: 3px solid #334155;
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.4);
+    }
+    .pygame-titlebar {
+      background: #1e293b;
+      padding: 6px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: #cbd5e1;
+      font-family: 'Fira Code', monospace;
+      font-size: 11px;
+      border-bottom: 1px solid #334155;
+    }
+
+    .code-highlight-box {
+      border: 1px solid transparent;
+      transition: all 0.25s ease;
+      border-radius: 8px;
+      padding: 4px 8px;
+      cursor: pointer;
+    }
+    .code-highlight-box:hover {
+      border-color: rgba(255, 255, 255, 0.25);
+    }
+    .code-highlight-active {
+      background: rgba(16, 185, 129, 0.24) !important;
+      border-color: #10B981 !important;
+      box-shadow: 0 0 14px rgba(16, 185, 129, 0.42) !important;
+    }
+    .code-highlight-danger {
+      background: rgba(237, 86, 97, 0.24) !important;
+      border-color: #ED5661 !important;
+      box-shadow: 0 0 14px rgba(237, 86, 97, 0.45) !important;
+    }
+
+    .checkbox-card {
+      background: #ffffff;
+      border: 2px solid #EAE7FE;
+      border-radius: 16px;
+      padding: 10px 15px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .checkbox-card:hover {
+      border-color: #5E48C4;
+      background: #F5F4FF;
+    }
+    .checkbox-card.checked {
+      background: #f0fdf4;
+      border-color: #22c55e;
+    }
+    .checkbox-box {
+      width: 24px;
+      height: 24px;
+      border: 2px solid #5E48C4;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #ffffff;
+      font-size: 12px;
+      transition: all 0.2s ease;
+      flex-shrink: 0;
+    }
+    .checkbox-card.checked .checkbox-box {
+      background: #22c55e;
+      border-color: #22c55e;
+    }
+
+    .code-select {
+      background: #1e293b;
+      color: #FFD071;
+      border: 1px solid #475569;
+      border-radius: 6px;
+      padding: 2px 6px;
+      font-family: 'Fira Code', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+    .code-select:hover, .code-select:focus {
+      border-color: #59E4FB;
+      background: #0f172a;
+    }
+  </style>
+</head>
+
+<body>
+<div class="stage-wrapper">
+
+  <!-- TOP ALPHAGEN BRANDING BAR -->
+  <header class="w-full bg-alphagen-purpleDark px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-white shadow-md rounded-2xl mb-3 border border-alphagen-purpleMid">
+    <div class="flex items-center gap-3">
+      <div class="bg-alphagen-yellow text-alphagen-nearBlack px-4 py-2 rounded-xl font-extrabold text-xs md:text-sm shadow-sm flex items-center gap-2">
+        <span class="tracking-wide">ALPHAGEN LEARNING</span>
+      </div>
+      <span class="font-extrabold text-base md:text-lg tracking-tight text-white">
+        Pygame Zero: Timer &amp; Game State
+      </span>
+    </div>
+
+    <div class="flex items-center gap-3">
+      <button onclick="toggleAudio()" id="top-audio-btn" class="bg-alphagen-purple hover:bg-alphagen-purpleMid text-white p-2 rounded-lg transition-all" title="Toggle Sound">
+        <i class="fa-solid fa-volume-high text-base" id="sound-icon"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- 1280x720 FIXED PRESENTATION STAGE -->
+  <div class="slide-stage">
+
+    <!-- Header Navigation Bar inside Stage -->
+    <header class="w-full bg-white border-b border-alphagen-purplePale px-6 py-2.5 flex items-center justify-between relative z-50">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-alphagen-purple flex items-center justify-center text-white text-xl shadow-md shadow-alphagen-purple/20">
+          <i class="fa-solid fa-stopwatch"></i>
+        </div>
+        <div>
+          <h1 class="font-extrabold text-base text-alphagen-purple tracking-tight">Pygame Zero Timer &amp; Game State</h1>
+          <p class="text-xs font-semibold text-alphagen-yellowDark">Bonus Level: Countdown Timers &amp; Game State Control</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2" id="header-dots-container"></div>
+
+      <div class="flex items-center gap-3">
+        <span id="slide-counter-pill" class="text-xs font-bold text-alphagen-purple bg-alphagen-purpleGhost px-3.5 py-1.5 rounded-full border border-alphagen-purplePale">
+          Slide 1 / 9
+        </span>
+
+        <select id="slide-dropdown" onchange="goToSlide(parseInt(this.value))" class="text-xs font-bold text-alphagen-nearBlack bg-alphagen-lightGrey hover:bg-slate-200 border border-slate-200 px-3 py-1.5 rounded-xl cursor-pointer focus:outline-none focus:border-alphagen-purple transition max-w-[230px]">
+          <option value="1">1. Welcome: Pygame Zero Timer &amp; Game State</option>
+          <option value="2">2. Recap &amp; Bonus Level Goals</option>
+          <option value="3">3. What Is a Game State &amp; Why Use It?</option>
+          <option value="4">4. Why Are Timers Important in a Game?</option>
+          <option value="5">5. Quick Knowledge Check: Timer Logic</option>
+          <option value="6">6. Interactive Timer Simulator &amp; Code</option>
+          <option value="7">7. Coding Challenge I: Canvas &amp; Timer Setup</option>
+          <option value="8">8. Coding Challenge II: Countdown &amp; Game Over</option>
+          <option value="9">9. Final Knowledge Check &amp; Celebrate!</option>
+        </select>
+
+        <button onclick="toggleAudio()" id="audio-btn" class="w-9 h-9 rounded-xl bg-alphagen-purpleGhost hover:bg-alphagen-purplePale text-alphagen-purple border border-alphagen-purplePale flex items-center justify-center text-sm transition btn-interactive" title="Toggle Sound">
+          <i class="fa-solid fa-volume-high"></i>
+        </button>
+      </div>
+    </header>
+
+    <!-- ================= SLIDE 1: WELCOME SCREEN ================= -->
+    <div id="slide-1" class="slide-panel active justify-center items-center text-center">
+      <div class="inline-flex items-center gap-2 bg-alphagen-purpleGhost border-2 border-alphagen-purplePale text-alphagen-purple text-xs font-extrabold px-6 py-2 rounded-full mb-6 tracking-wider uppercase">
+        <i class="fa-solid fa-stopwatch text-alphagen-yellowDark"></i> PYGAME ZERO • BONUS LEVEL
+      </div>
+
+      <h1 class="text-5xl md:text-6xl font-extrabold text-alphagen-nearBlack mb-10 tracking-tight leading-tight max-w-4xl">
+        Pygame Zero <span class="spark-wavy-underline">Timer &amp; Game State</span>
+      </h1>
+
+      <button onclick="nextSlide(); playSound('pop')" class="bg-alphagen-yellow hover:bg-alphagen-yellowDark text-alphagen-nearBlack font-extrabold text-xl px-12 py-5 rounded-2xl shadow-xl btn-interactive flex items-center gap-3">
+        <span>Start Exploring</span>
+        <i class="fa-solid fa-arrow-right"></i>
+      </button>
+    </div>
+
+    <!-- ================= SLIDE 2: RECAP & BONUS LEVEL GOALS ================= -->
+    <div id="slide-2" class="slide-panel bg-white justify-between">
+      <div>
+        <span class="text-xs uppercase font-extrabold tracking-wider text-alphagen-purple bg-alphagen-purpleGhost px-4 py-1.5 rounded-md border border-alphagen-purplePale">Level Overview</span>
+        <h2 class="text-3xl font-extrabold text-alphagen-purple mt-2">Quick Recap &amp; Bonus Level Goals</h2>
+      </div>
+
+      <div class="grid grid-cols-12 gap-8 my-auto items-stretch">
+        <!-- Left Side: Completed Skills Recap (6 cols) -->
+        <div class="col-span-6 bg-alphagen-purpleGhost border-2 border-alphagen-purplePale rounded-3xl p-6 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center gap-3 mb-4">
+              <span class="text-3xl">✅</span>
+              <h3 class="font-extrabold text-lg text-alphagen-purple">Quick Recap (Completed Steps)</h3>
+            </div>
+            <ul class="space-y-3 text-sm text-alphagen-nearBlack font-semibold">
+              <li class="flex items-center gap-3 bg-white p-3.5 rounded-2xl border border-alphagen-purplePale shadow-sm">
+                <i class="fa-solid fa-check text-emerald-500 text-base"></i>
+                <span>Adding text onto a Pygame screen using <code class="font-mono text-purple-700 font-bold text-xs">screen.draw.text()</code></span>
+              </li>
+              <li class="flex items-center gap-3 bg-white p-3.5 rounded-2xl border border-alphagen-purplePale shadow-sm">
+                <i class="fa-solid fa-check text-emerald-500 text-base"></i>
+                <span>Modifying and updating text dynamically during gameplay</span>
+              </li>
+              <li class="flex items-center gap-3 bg-white p-3.5 rounded-2xl border border-alphagen-purplePale shadow-sm">
+                <i class="fa-solid fa-check text-emerald-500 text-base"></i>
+                <span>Connecting Python variables with f-strings like <code class="font-mono text-purple-700 font-bold text-xs">f"Time: {time_left}"</code></span>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- Right Side: Bonus Level Goals (6 cols) -->
+        <div class="col-span-6 bg-slate-900 border-2 border-slate-800 rounded-3xl p-6 text-white flex flex-col justify-between shadow-lg">
+          <div>
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3 mb-4">
+              <span class="text-xs font-mono text-alphagen-yellow font-extrabold uppercase">BONUS LEVEL 🎯</span>
+              <span class="text-xs text-emerald-400 font-bold">TIMERS &amp; GAME STATE</span>
+            </div>
+
+            <div class="space-y-2.5 font-sans text-xs md:text-sm">
+              <div class="p-3 bg-slate-950 rounded-2xl border border-slate-800 flex items-start gap-3">
+                <div class="w-7 h-7 rounded-xl bg-purple-400/20 text-purple-300 flex items-center justify-center font-extrabold shrink-0 mt-0.5">1</div>
+                <div>
+                  <strong class="text-purple-300 block">Adding a Timer Variable</strong>
+                  <span class="text-xs text-slate-400">Create <code class="font-mono text-yellow-300">time_left</code> and display it on your game screen.</span>
+                </div>
+              </div>
+
+              <div class="p-3 bg-slate-950 rounded-2xl border border-slate-800 flex items-start gap-3">
+                <div class="w-7 h-7 rounded-xl bg-cyan-400/20 text-cyan-300 flex items-center justify-center font-extrabold shrink-0 mt-0.5">2</div>
+                <div>
+                  <strong class="text-cyan-300 block">Seeing the Timer Value Go Down</strong>
+                  <span class="text-xs text-slate-400">Decrease the countdown every second until it reaches <code class="font-mono text-cyan-300">0</code>.</span>
+                </div>
+              </div>
+
+              <div class="p-3 bg-slate-950 rounded-2xl border border-slate-800 flex items-start gap-3">
+                <div class="w-7 h-7 rounded-xl bg-amber-400/20 text-amber-300 flex items-center justify-center font-extrabold shrink-0 mt-0.5">3</div>
+                <div>
+                  <strong class="text-amber-300 block">Understanding Timer Functions &amp; Clock Scheduling</strong>
+                  <span class="text-xs text-slate-400">Use <code class="font-mono text-amber-300">update_timer()</code>, <code class="font-mono text-amber-300">clock.schedule_interval()</code>, and <code class="font-mono text-rose-400">clock.unschedule()</code>.</span>
+                </div>
+              </div>
+
+              <div class="p-3 bg-slate-950 rounded-2xl border border-slate-800 flex items-start gap-3">
+                <div class="w-7 h-7 rounded-xl bg-emerald-400/20 text-emerald-300 flex items-center justify-center font-extrabold shrink-0 mt-0.5">4</div>
+                <div>
+                  <strong class="text-emerald-300 block">Controlling Game State (<code class="font-mono text-emerald-300">game_over</code>)</strong>
+                  <span class="text-xs text-slate-400">Track whether the game is active or stopped so players can no longer move after Game Over.</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= SLIDE 3: WHAT IS A GAME STATE & WHY USE IT? ================= -->
+    <div id="slide-3" class="slide-panel bg-white justify-between">
+      <div>
+        <span class="text-xs uppercase font-extrabold tracking-wider text-alphagen-purple bg-alphagen-purpleGhost px-4 py-1.5 rounded-md border border-alphagen-purplePale">Core Concept</span>
+        <h2 class="text-3xl font-extrabold text-alphagen-purple mt-1">What Is a Game State &amp; Why Is It Used?</h2>
+      </div>
+
+      <div class="grid grid-cols-12 gap-6 my-auto items-stretch">
+        <!-- Left: Explanation & State Cards (5 cols) -->
+        <div class="col-span-5 bg-alphagen-purpleGhost border-2 border-alphagen-purplePale rounded-3xl p-5 flex flex-col justify-between">
+          <div>
+            <h3 class="font-extrabold text-base text-alphagen-purple mb-2">
+              <i class="fa-solid fa-toggle-on mr-1.5"></i> Tracking What Phase Your Game Is In
+            </h3>
+            <p class="text-xs text-alphagen-nearBlack font-medium leading-relaxed mb-3">
+              A <strong>game state</strong> is a boolean variable (like <code class="font-mono text-purple-700 font-bold">game_over</code> or <code class="font-mono text-purple-700 font-bold">game_active</code>) that tells your program whether the player is currently playing or if the game has ended.
+            </p>
+
+            <div class="space-y-2.5">
+              <div class="bg-emerald-50 border-2 border-emerald-400 p-3 rounded-2xl">
+                <span class="text-[11px] font-mono font-extrabold text-emerald-800 block">game_over = False (Game Going On)</span>
+                <p class="text-[11px] text-emerald-900 mt-0.5">
+                  Movement and scoring are active! Move 🚀 to collect ⭐ points.
+                </p>
+              </div>
+
+              <div class="bg-rose-50 border-2 border-rose-400 p-3 rounded-2xl">
+                <span class="text-[11px] font-mono font-extrabold text-rose-800 block">game_over = True (Boundary Hit / Time Up)</span>
+                <p class="text-[11px] text-rose-900 mt-0.5">
+                  The game stops immediately! Arrow keys are locked and <strong>GAME OVER</strong> appears.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div class="bg-white border border-alphagen-purplePale p-2.5 rounded-xl text-[11px] font-bold text-alphagen-purple text-center">
+            Without a game state, players could keep moving &amp; scoring after losing!
+          </div>
+        </div>
+
+        <!-- Right: Interactive Character + Target Object + Boundary Simulator (7 cols) -->
+        <div class="col-span-7 bg-slate-900 border-2 border-slate-800 rounded-3xl p-4 text-white flex flex-col justify-between shadow-xl">
+          <div>
+            <div class="pygame-window">
+              <div class="pygame-titlebar">
+                <span>Game State Demo (Collect ⭐ • Avoid Red Wall!)</span>
+                <span id="gs-state-badge" class="text-emerald-400 font-mono font-bold">game_over = False</span>
+              </div>
+              <div id="gs-arena" class="relative w-full h-[215px] game-grid-bg overflow-hidden border-4 border-rose-500">
+                <!-- Score & State HUD -->
+                <div id="gs-score-hud" class="absolute left-3 top-2 font-mono font-extrabold text-sm text-alphagen-yellow z-20">
+                  Score: 0
+                </div>
+                <div class="absolute right-3 top-2 font-mono text-[10px] text-rose-400 font-bold z-20">
+                  RED BOUNDARY = GAME OVER
+                </div>
+
+                <!-- Moving Character -->
+                <div id="gs-hero" class="absolute text-3xl transition-all duration-100 select-none z-20" style="left: 90px; top: 90px;">
+                  🚀
+                </div>
+
+                <!-- Target Star Object -->
+                <div id="gs-star" class="absolute text-3xl transition-all duration-150 select-none z-10" style="left: 290px; top: 90px;">
+                  ⭐
+                </div>
+
+                <!-- Game Over Overlay -->
+                <div id="gs-gameover-overlay" class="hidden absolute inset-0 bg-black/75 flex flex-col items-center justify-center z-30">
+                  <span class="bg-rose-600 text-white font-extrabold text-xl px-5 py-2 rounded-xl shadow-lg mb-1">
+                    HIT BOUNDARY! GAME OVER
+                  </span>
+                  <span class="font-mono text-xs text-rose-300">game_over = True (Controls Locked)</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Movement Buttons -->
+            <div class="flex justify-between items-center bg-slate-950 p-2 rounded-xl border border-slate-800 mt-2.5">
+              <div class="flex gap-1.5">
+                <button onclick="moveGsHero(-30, 0)" class="btn-interactive bg-slate-800 hover:bg-slate-700 text-alphagen-cyan font-mono text-xs px-2.5 py-1.5 rounded-lg font-bold">⬅️ Left</button>
+                <button onclick="moveGsHero(30, 0)" class="btn-interactive bg-slate-800 hover:bg-slate-700 text-alphagen-cyan font-mono text-xs px-2.5 py-1.5 rounded-lg font-bold">➡️ Right</button>
+                <button onclick="moveGsHero(0, -25)" class="btn-interactive bg-slate-800 hover:bg-slate-700 text-alphagen-cyan font-mono text-xs px-2.5 py-1.5 rounded-lg font-bold">⬆️ Up</button>
+                <button onclick="moveGsHero(0, 25)" class="btn-interactive bg-slate-800 hover:bg-slate-700 text-alphagen-cyan font-mono text-xs px-2.5 py-1.5 rounded-lg font-bold">⬇️ Down</button>
+              </div>
+              <button onclick="resetGsDemo()" class="bg-alphagen-yellow hover:bg-alphagen-yellowDark text-alphagen-nearBlack px-3 py-1.5 rounded-lg text-xs font-extrabold btn-interactive">
+                Reset ↺
+              </button>
+            </div>
+          </div>
+
+          <div id="gs-feedback-bar" class="bg-black p-2 rounded-xl border border-slate-800 text-center text-xs font-mono text-emerald-300 mt-2">
+            Game is active (<code class="text-white">game_over = False</code>). Hit ⭐ to score, or hit the red edge to stop!
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= SLIDE 4: WHY ARE TIMERS IMPORTANT IN A GAME? (NO BYLINES) ================= -->
+    <div id="slide-4" class="slide-panel bg-white justify-between">
+      <div>
+        <span class="text-xs uppercase font-extrabold tracking-wider text-alphagen-purple bg-alphagen-purpleGhost px-4 py-1.5 rounded-md border border-alphagen-purplePale">Game Design Brainstorm</span>
+        <h2 class="text-3xl font-extrabold text-alphagen-purple mt-1">Why Do You Think Timers Are Important in a Game?</h2>
+      </div>
+
+      <div class="grid grid-cols-2 gap-4 my-auto">
+        <!-- Option 1: Correct -->
+        <button onclick="toggleWhyTimerOption(this, true)" class="quiz-option p-4 text-sm">
+          <div class="flex items-center gap-3">
+            <span class="text-2xl">⚡</span>
+            <strong class="text-alphagen-nearBlack">Creating Excitement, Urgency &amp; Challenge</strong>
+          </div>
+          <span class="why-badge text-xs font-extrabold"></span>
+        </button>
+
+        <!-- Option 2: Wrong -->
+        <button onclick="toggleWhyTimerOption(this, false)" class="quiz-option p-4 text-sm">
+          <div class="flex items-center gap-3">
+            <span class="text-2xl">🖥️</span>
+            <strong class="text-alphagen-nearBlack">Cooling Down the Computer's Graphics Card</strong>
+          </div>
+          <span class="why-badge text-xs font-extrabold"></span>
+        </button>
+
+        <!-- Option 3: Correct -->
+        <button onclick="toggleWhyTimerOption(this, true)" class="quiz-option p-4 text-sm">
+          <div class="flex items-center gap-3">
+            <span class="text-2xl">🏁</span>
+            <strong class="text-alphagen-nearBlack">Setting a Clear End Condition (Game Over)</strong>
+          </div>
+          <span class="why-badge text-xs font-extrabold"></span>
+        </button>
+
+        <!-- Option 4: Correct -->
+        <button onclick="toggleWhyTimerOption(this, true)" class="quiz-option p-4 text-sm">
+          <div class="flex items-center gap-3">
+            <span class="text-2xl">🏆</span>
+            <strong class="text-alphagen-nearBlack">Measuring Player Speed &amp; Fairness Across Rounds</strong>
+          </div>
+          <span class="why-badge text-xs font-extrabold"></span>
+        </button>
+
+        <!-- Option 5: Wrong -->
+        <button onclick="toggleWhyTimerOption(this, false)" class="quiz-option p-4 text-sm">
+          <div class="flex items-center gap-3">
+            <span class="text-2xl">🔊</span>
+            <strong class="text-alphagen-nearBlack">Turning Up the Speaker Volume Automatically</strong>
+          </div>
+          <span class="why-badge text-xs font-extrabold"></span>
+        </button>
+
+        <!-- Option 6: Correct -->
+        <button onclick="toggleWhyTimerOption(this, true)" class="quiz-option p-4 text-sm">
+          <div class="flex items-center gap-3">
+            <span class="text-2xl">🎯</span>
+            <strong class="text-alphagen-nearBlack">Triggering Timed Events &amp; Bonus Rounds</strong>
+          </div>
+          <span class="why-badge text-xs font-extrabold"></span>
+        </button>
+      </div>
+
+      <div id="why-timer-feedback" class="bg-alphagen-purpleGhost border-2 border-alphagen-purplePale p-2.5 rounded-xl text-xs font-bold text-alphagen-purple text-center">
+        Select all 4 real reasons games use timers (<span id="why-timer-count">0 / 4</span> found)
+      </div>
+    </div>
+
+    <!-- ================= SLIDE 5: QUICK KNOWLEDGE CHECK (PROPERLY INDENTED & ALIGNED) ================= -->
+    <div id="slide-5" class="slide-panel bg-white justify-between">
+      <div>
+        <span class="text-xs uppercase font-extrabold tracking-wider text-alphagen-purple bg-alphagen-purpleGhost px-4 py-1.5 rounded-md border border-alphagen-purplePale">Logic Warm-Up</span>
+        <h2 class="text-3xl font-extrabold text-alphagen-purple mt-1">Quick Knowledge Check: Timer Logic</h2>
+      </div>
+
+      <div class="space-y-3.5 my-auto">
+        <!-- Question 1: Cleanly indented & aligned -->
+        <div class="bg-alphagen-purpleGhost border-2 border-alphagen-purplePale p-4 rounded-2xl flex flex-col gap-2.5">
+          <h4 class="font-extrabold text-sm text-alphagen-nearBlack pl-1">
+            1. Suppose you are creating a countdown timer of 50 seconds. What will be the initial value?
+          </h4>
+          <div class="grid grid-cols-3 gap-3 pl-5">
+            <button onclick="checkLogicQuiz(this, false)" class="quiz-option px-4 py-2 font-mono justify-center">time_left = 0</button>
+            <button onclick="checkLogicQuiz(this, true)" class="quiz-option px-4 py-2 font-mono justify-center">time_left = 50</button>
+            <button onclick="checkLogicQuiz(this, false)" class="quiz-option px-4 py-2 font-mono justify-center">time_left = -50</button>
+          </div>
+        </div>
+
+        <!-- Question 2: Cleanly indented & aligned -->
+        <div class="bg-alphagen-purpleGhost border-2 border-alphagen-purplePale p-4 rounded-2xl flex flex-col gap-2.5">
+          <h4 class="font-extrabold text-sm text-alphagen-nearBlack pl-1">
+            2. Will the countdown timer value increase or decrease, and which operator do we use?
+          </h4>
+          <div class="grid grid-cols-3 gap-3 pl-5">
+            <button onclick="checkLogicQuiz(this, true)" class="quiz-option px-3.5 py-2 justify-center">Decrease using minus (<code class="font-mono ml-1">-</code>)</button>
+            <button onclick="checkLogicQuiz(this, false)" class="quiz-option px-3.5 py-2 justify-center">Increase using plus (<code class="font-mono ml-1">+</code>)</button>
+            <button onclick="checkLogicQuiz(this, false)" class="quiz-option px-3.5 py-2 justify-center">Multiply using star (<code class="font-mono ml-1">*</code>)</button>
+          </div>
+        </div>
+
+        <!-- Question 3: Cleanly indented & aligned -->
+        <div class="bg-alphagen-purpleGhost border-2 border-alphagen-purplePale p-4 rounded-2xl flex flex-col gap-2.5">
+          <h4 class="font-extrabold text-sm text-alphagen-nearBlack pl-1">
+            3. If we want the timer value to keep changing every second until 0, which coding logic concept is used?
+          </h4>
+          <div class="grid grid-cols-3 gap-3 pl-5">
+            <button onclick="checkLogicQuiz(this, true)" class="quiz-option px-3 py-2 text-xs justify-center text-center">Scheduled function with <code class="font-mono ml-1">if time_left &gt; 0</code></button>
+            <button onclick="checkLogicQuiz(this, false)" class="quiz-option px-3 py-2 text-xs justify-center text-center">Writing 50 separate print lines</button>
+            <button onclick="checkLogicQuiz(this, false)" class="quiz-option px-3 py-2 text-xs justify-center text-center">Stopping the clock before starting</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= SLIDE 6: INTERACTIVE TIMER SIMULATOR & CLICKABLE CODE EXPLAINER ================= -->
+    <div id="slide-6" class="slide-panel bg-white justify-between">
+      <div>
+        <span class="text-xs uppercase font-extrabold tracking-wider text-alphagen-purple bg-alphagen-purpleGhost px-4 py-1.5 rounded-md border border-alphagen-purplePale">Interactive Timer Lab</span>
+        <h2 class="text-3xl font-extrabold text-alphagen-purple mt-1">Introducing <code class="font-mono">update_timer()</code> &amp; <code class="font-mono">clock.schedule_interval()</code></h2>
+      </div>
+
+      <div class="grid grid-cols-12 gap-6 my-auto items-stretch">
+        <!-- LEFT SIDE: Pygame Timer Screen + Dropdown + Controls (5 cols) -->
+        <div class="col-span-5 bg-alphagen-purpleGhost border-2 border-alphagen-purplePale rounded-3xl p-4 flex flex-col justify-between">
+          <div>
+            <!-- Dropdown to set initial timer -->
+            <div class="flex items-center justify-between bg-white p-2.5 rounded-xl border border-alphagen-purplePale mb-2.5">
+              <label for="s6-timer-preset" class="text-xs font-extrabold text-alphagen-purple">Start Timer:</label>
+              <select id="s6-timer-preset" onchange="setTimerPreset()" class="bg-alphagen-purpleGhost text-alphagen-nearBlack font-mono font-bold text-xs px-2.5 py-1 rounded-lg border border-alphagen-purpleMid cursor-pointer">
+                <option value="30" selected>30 seconds</option>
+                <option value="20">20 seconds</option>
+                <option value="10">10 seconds</option>
+                <option value="5">5 seconds (Quick Demo)</option>
+                <option value="200">200 seconds</option>
+              </select>
+            </div>
+
+            <!-- Simulated Pygame Window -->
+            <div class="pygame-window w-full">
+              <div class="pygame-titlebar">
+                <span>Pygame Zero Timer</span>
+                <span id="s6-state-badge" class="text-alphagen-cyan font-mono">RUNNING</span>
+              </div>
+              <div class="relative w-full h-[180px] game-grid-bg flex flex-col items-center justify-center overflow-hidden p-4">
+                <div id="s6-screen-timer" class="font-mono font-extrabold text-3xl text-alphagen-yellow transition-all">
+                  Time Left: 30
+                </div>
+                <div id="s6-gameover-banner" class="hidden mt-3 bg-rose-600 text-white font-extrabold text-xl px-5 py-1.5 rounded-xl shadow-lg tracking-wider">
+                  GAME OVER!
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Start / Reset Controls -->
+          <div class="flex gap-2 mt-2.5">
+            <button id="s6-start-btn" onclick="startTimerSim()" class="flex-1 bg-alphagen-yellow hover:bg-alphagen-yellowDark text-alphagen-nearBlack font-extrabold text-xs py-2.5 px-3 rounded-xl btn-interactive shadow">
+              <i class="fa-solid fa-play mr-1"></i> Start Timer
+            </button>
+            <button onclick="resetTimerSim()" class="bg-white hover:bg-slate-100 text-alphagen-purple border-2 border-alphagen-purpleMid font-extrabold text-xs py-2.5 px-3.5 rounded-xl btn-interactive">
+              <i class="fa-solid fa-rotate-left mr-1"></i> Reset
+            </button>
+          </div>
+        </div>
+
+        <!-- RIGHT SIDE: Clickable Python Code Blocks + Green Live Highlighting (7 cols) -->
+        <div class="col-span-7 bg-slate-900 border-2 border-slate-800 rounded-3xl p-4 text-white flex flex-col justify-between shadow-xl font-mono text-[11px] leading-relaxed">
+          <div class="space-y-1.5">
+            <!-- 1. Creating the timer & game_over = False -->
+            <div id="s6-code-init" onclick="explainTimerCode('init')" class="code-highlight-box bg-slate-950 px-3 py-1.5 rounded-xl border border-slate-800">
+              <div class="flex justify-between items-center">
+                <span class="text-slate-400"># 1. Creating the timer &amp; initial game state (Click to inspect)</span>
+                <span class="text-[9px] font-sans bg-slate-800 text-alphagen-cyan px-2 py-0.5 rounded">Click me</span>
+              </div>
+              <div>
+                <span class="text-cyan-300 font-bold">time_left</span> = <span id="s6-code-init-val" class="text-amber-300 font-bold">30</span><br>
+                <span class="text-purple-400 font-bold">game_over</span> = <span class="text-rose-400 font-bold">False</span>
+              </div>
+            </div>
+
+            <!-- 2. Reducing the timer (Highlights in GREEN when time_left > 0) -->
+            <div id="s6-code-reduce" onclick="explainTimerCode('reduce')" class="code-highlight-box bg-slate-950 px-3 py-1.5 rounded-xl border border-slate-800">
+              <div class="flex justify-between items-center">
+                <span class="text-slate-400"># 2. Reducing the timer</span>
+                <span class="text-[9px] font-sans bg-slate-800 text-emerald-400 px-2 py-0.5 rounded">Click me</span>
+              </div>
+              <div><span class="text-purple-400 font-bold">def</span> <span class="text-yellow-300 font-bold">update_timer</span>():</div>
+              <div class="pl-4"><span class="text-purple-400 font-bold">global</span> <span class="text-cyan-300">time_left, game_over</span></div>
+              <div class="pl-4"><span class="text-purple-400 font-bold">if</span> <span class="text-cyan-300">time_left</span> &gt; <span class="text-amber-300">0</span>:</div>
+              <div class="pl-8 text-emerald-400 font-bold">time_left = time_left - 1</div>
+            </div>
+
+            <!-- 4. Stopping the game (time_left = 0 and game_over = True on separate lines) -->
+            <div id="s6-code-stop" onclick="explainTimerCode('stop')" class="code-highlight-box bg-slate-950 px-3 py-1.5 rounded-xl border border-slate-800">
+              <div class="flex justify-between items-center">
+                <span class="text-slate-400"># 4. Stopping the game when timer reaches 0</span>
+                <span class="text-[9px] font-sans bg-slate-800 text-rose-400 px-2 py-0.5 rounded">Click me</span>
+              </div>
+              <div><span class="text-purple-400 font-bold">if</span> <span class="text-cyan-300">time_left</span> &lt;= <span class="text-amber-300">0</span>:</div>
+              <div class="pl-4 text-rose-300">time_left = 0</div>
+              <div class="pl-4 text-rose-300">game_over = True</div>
+              <div class="pl-4 text-rose-400 font-bold">clock.unschedule(update_timer)</div>
+            </div>
+
+            <!-- 3. Running the timer every second (With Interval Dropdown) -->
+            <div id="s6-code-schedule" onclick="explainTimerCode('schedule')" class="code-highlight-box bg-slate-950 px-3 py-1.5 rounded-xl border border-slate-800 flex items-center justify-between gap-2">
+              <div>
+                <div class="text-slate-400"># 3. Running the timer every interval</div>
+                <div>
+                  <span class="text-cyan-300 font-bold">clock.schedule_interval</span>(<span class="text-yellow-300">update_timer</span>,
+                  <select id="s6-interval-select" onclick="event.stopPropagation()" onchange="changeIntervalSpeed()" class="code-select">
+                    <option value="1000" selected>1.0 (1 sec)</option>
+                    <option value="500">0.5 (2x Fast)</option>
+                    <option value="250">0.25 (4x Fast)</option>
+                    <option value="2000">2.0 (Slow)</option>
+                  </select>)
+                </div>
+              </div>
+              <span class="text-[9px] font-sans bg-slate-800 text-yellow-300 px-2 py-0.5 rounded shrink-0">Click me</span>
+            </div>
+          </div>
+
+          <!-- Dynamic Explanation / Live Status Box -->
+          <div id="s6-sim-status" class="bg-black p-2.5 rounded-xl border border-slate-700 text-left text-[11px] font-sans text-slate-200 mt-1.5 leading-snug">
+            <strong class="text-alphagen-yellow"><i class="fa-solid fa-hand-pointer mr-1"></i> Tip:</strong> Click any code block above to learn what it does (including why <code class="font-mono text-rose-400">game_over = False</code>!), or click <strong>Start Timer</strong>!
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= SLIDE 7: CODING CHALLENGE I (INSTRUCTIONS ONLY - NO CODE PATTERN) ================= -->
+    <div id="slide-7" class="slide-panel bg-white justify-between">
+      <div>
+        <span class="text-xs uppercase font-extrabold tracking-wider text-alphagen-purple bg-alphagen-purpleGhost px-4 py-1.5 rounded-md border border-alphagen-purplePale">Coding Challenge I</span>
+        <h2 class="text-3xl font-extrabold text-alphagen-purple mt-1">Screen Setup &amp; Creating the Timer</h2>
+      </div>
+
+      <div class="w-full max-w-4xl mx-auto my-auto bg-alphagen-purpleGhost border-2 border-alphagen-purplePale rounded-3xl p-7 flex flex-col justify-between shadow-sm">
+        <div>
+          <h3 class="font-extrabold text-sm text-alphagen-purple uppercase tracking-wider mb-4">
+            <i class="fa-solid fa-list-check mr-2"></i> Challenge I Checklist — Follow Each Step in Your Editor
+          </h3>
+
+          <div class="space-y-3 text-sm">
+            <div class="checkbox-card" id="ch1-1" onclick="toggleChallengeCheck('ch1-1', 'ch1', 4)">
+              <div class="checkbox-box"><i class="fa-solid fa-check"></i></div>
+              <span class="font-bold text-alphagen-nearBlack">1. Set your screen <code class="font-mono text-purple-700">WIDTH</code> and <code class="font-mono text-purple-700">HEIGHT</code> and fill the screen with a background color</span>
+            </div>
+
+            <div class="checkbox-card" id="ch1-2" onclick="toggleChallengeCheck('ch1-2', 'ch1', 4)">
+              <div class="checkbox-box"><i class="fa-solid fa-check"></i></div>
+              <span class="font-bold text-alphagen-nearBlack">2. Initialize <code class="font-mono text-purple-700">time_left</code> at the top to a timer value of your choice</span>
+            </div>
+
+            <div class="checkbox-card" id="ch1-3" onclick="toggleChallengeCheck('ch1-3', 'ch1', 4)">
+              <div class="checkbox-box"><i class="fa-solid fa-check"></i></div>
+              <span class="font-bold text-alphagen-nearBlack">3. Add text onto the screen inside <code class="font-mono text-purple-700">draw()</code> to display the timer value</span>
+            </div>
+
+            <div class="checkbox-card" id="ch1-4" onclick="toggleChallengeCheck('ch1-4', 'ch1', 4)">
+              <div class="checkbox-box"><i class="fa-solid fa-check"></i></div>
+              <span class="font-bold text-alphagen-nearBlack">4. Run your program and confirm the colored screen and starting timer text appear properly</span>
+            </div>
+          </div>
+        </div>
+
+        <div id="ch1-status" class="mt-5 p-3 bg-white border border-alphagen-purplePale rounded-2xl text-xs font-bold text-alphagen-purple text-center">
+          Progress: <span id="ch1-count" class="text-alphagen-yellowDark font-extrabold">0 / 4</span> Completed
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= SLIDE 8: CODING CHALLENGE II (INSTRUCTIONS ONLY - NO CODE PATTERN) ================= -->
+    <div id="slide-8" class="slide-panel bg-white justify-between">
+      <div>
+        <span class="text-xs uppercase font-extrabold tracking-wider text-alphagen-purple bg-alphagen-purpleGhost px-4 py-1.5 rounded-md border border-alphagen-purplePale">Coding Challenge II</span>
+        <h2 class="text-3xl font-extrabold text-alphagen-purple mt-1">Countdown Logic, Scheduling &amp; Game Over Display</h2>
+      </div>
+
+      <div class="w-full max-w-4xl mx-auto my-auto bg-alphagen-purpleGhost border-2 border-alphagen-purplePale rounded-3xl p-6 flex flex-col justify-between shadow-sm">
+        <div>
+          <h3 class="font-extrabold text-sm text-alphagen-purple uppercase tracking-wider mb-3">
+            <i class="fa-solid fa-list-check mr-2"></i> Challenge II Checklist — Build the Countdown &amp; Game Over Screen
+          </h3>
+
+          <div class="space-y-2.5 text-xs md:text-sm">
+            <div class="checkbox-card" id="ch2-1" onclick="toggleChallengeCheck('ch2-1', 'ch2', 5)">
+              <div class="checkbox-box"><i class="fa-solid fa-check"></i></div>
+              <span class="font-bold text-alphagen-nearBlack">1. Define <code class="font-mono text-purple-700">update_timer()</code> and declare <code class="font-mono text-purple-700">global</code> so the function can update your timer</span>
+            </div>
+
+            <div class="checkbox-card" id="ch2-2" onclick="toggleChallengeCheck('ch2-2', 'ch2', 5)">
+              <div class="checkbox-box"><i class="fa-solid fa-check"></i></div>
+              <span class="font-bold text-alphagen-nearBlack">2. Check if the timer is greater than 0 and decrease the timer value by 1</span>
+            </div>
+
+            <div class="checkbox-card" id="ch2-3" onclick="toggleChallengeCheck('ch2-3', 'ch2', 5)">
+              <div class="checkbox-box"><i class="fa-solid fa-check"></i></div>
+              <span class="font-bold text-alphagen-nearBlack">3. Schedule the timer interval based on how fast or how slow you want the timer to go down</span>
+            </div>
+
+            <div class="checkbox-card" id="ch2-4" onclick="toggleChallengeCheck('ch2-4', 'ch2', 5)">
+              <div class="checkbox-box"><i class="fa-solid fa-check"></i></div>
+              <span class="font-bold text-alphagen-nearBlack">4. Stop the timer when it reaches 0 so the countdown does not go below zero</span>
+            </div>
+
+            <div class="checkbox-card" id="ch2-5" onclick="toggleChallengeCheck('ch2-5', 'ch2', 5)">
+              <div class="checkbox-box"><i class="fa-solid fa-check"></i></div>
+              <span class="font-bold text-alphagen-nearBlack">5. Once the timer is stopped, make the <strong>"GAME OVER"</strong> message visible on the screen</span>
+            </div>
+          </div>
+        </div>
+
+        <div id="ch2-status" class="mt-4 p-3 bg-white border border-alphagen-purplePale rounded-2xl text-xs font-bold text-alphagen-purple text-center">
+          Progress: <span id="ch2-count" class="text-alphagen-yellowDark font-extrabold">0 / 5</span> Completed
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= SLIDE 9: FINAL KNOWLEDGE CHECK & CELEBRATE ================= -->
+    <div id="slide-9" class="slide-panel bg-white justify-between">
+      <div>
+        <span class="text-xs uppercase font-extrabold tracking-wider text-alphagen-purple bg-alphagen-purpleGhost px-4 py-1.5 rounded-md border border-alphagen-purplePale">Final Knowledge Check</span>
+        <h2 class="text-3xl font-extrabold text-alphagen-purple mt-1">Timer &amp; Game State Mastery Quiz</h2>
+      </div>
+
+      <div class="space-y-3 my-auto">
+        <!-- Question 1: Starting the timer every second -->
+        <div class="bg-alphagen-purpleGhost border-2 border-alphagen-purplePale p-3.5 rounded-2xl flex items-center justify-between gap-4">
+          <div class="max-w-md">
+            <h4 class="font-extrabold text-sm text-alphagen-nearBlack">1. Which function is used in Pygame Zero to run <code class="font-mono text-purple-700">update_timer()</code> every 1.0 second?</h4>
+          </div>
+          <div class="flex gap-2 shrink-0">
+            <button onclick="checkFinalQuiz(this, true)" class="quiz-option px-3.5 py-2 font-mono text-xs">clock.schedule_interval(update_timer, 1.0)</button>
+            <button onclick="checkFinalQuiz(this, false)" class="quiz-option px-3.5 py-2 font-mono text-xs">clock.unschedule(update_timer)</button>
+            <button onclick="checkFinalQuiz(this, false)" class="quiz-option px-3.5 py-2 font-mono text-xs">screen.draw.text()</button>
+          </div>
+        </div>
+
+        <!-- Question 2: Game State question -->
+        <div class="bg-alphagen-purpleGhost border-2 border-alphagen-purplePale p-3.5 rounded-2xl flex items-center justify-between gap-4">
+          <div class="max-w-md">
+            <h4 class="font-extrabold text-sm text-alphagen-nearBlack">2. Why do we use a game state variable like <code class="font-mono text-purple-700">game_over = False</code> in a game?</h4>
+          </div>
+          <div class="flex gap-2 shrink-0">
+            <button onclick="checkFinalQuiz(this, true)" class="quiz-option px-3.5 py-2 text-xs">To track when the game is active vs. stopped</button>
+            <button onclick="checkFinalQuiz(this, false)" class="quiz-option px-3.5 py-2 text-xs">To change the window width automatically</button>
+            <button onclick="checkFinalQuiz(this, false)" class="quiz-option px-3.5 py-2 text-xs">To speed up the computer clock</button>
+          </div>
+        </div>
+
+        <!-- Question 3: Stopping the timer & game -->
+        <div class="bg-alphagen-purpleGhost border-2 border-alphagen-purplePale p-3.5 rounded-2xl flex items-center justify-between gap-4">
+          <div class="max-w-md">
+            <h4 class="font-extrabold text-sm text-alphagen-nearBlack">3. When <code class="font-mono text-purple-700">time_left &lt;= 0</code>, how do we stop the timer and activate the Game Over screen?</h4>
+          </div>
+          <div class="flex gap-2 shrink-0">
+            <button onclick="checkFinalQuiz(this, true)" class="quiz-option px-3.5 py-2 font-mono text-xs">game_over = True &amp; clock.unschedule(update_timer)</button>
+            <button onclick="checkFinalQuiz(this, false)" class="quiz-option px-3.5 py-2 font-mono text-xs">time_left = time_left + 1</button>
+            <button onclick="checkFinalQuiz(this, false)" class="quiz-option px-3.5 py-2 font-mono text-xs">screen.clear()</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Grand Celebration Button -->
+      <div>
+        <button onclick="triggerGrandCelebration()" class="w-full bg-alphagen-yellow hover:bg-alphagen-yellowDark text-alphagen-nearBlack font-extrabold py-3.5 rounded-2xl text-base btn-interactive shadow-lg flex items-center justify-center gap-3">
+          <i class="fa-solid fa-trophy text-alphagen-purple text-xl"></i>
+          <span>Celebrate </span>
+          <span>🎉</span>
+        </button>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Bottom Navigation Control Bar -->
+  <div class="nav-bar">
+    <button id="prev-btn" class="nav-btn btn-interactive" onclick="prevSlide()" disabled>
+      <i class="fa-solid fa-arrow-left"></i>
+      <span>Previous</span>
+    </button>
+
+    <span class="text-xs font-semibold text-white/90">
+      Use Arrow Keys (← / →) or buttons to navigate slides
+    </span>
+
+    <button id="next-btn" class="nav-btn btn-interactive" onclick="handleNextOrFinish()">
+      <span id="next-btn-text">Next</span>
+      <i id="next-btn-icon" class="fa-solid fa-arrow-right"></i>
+    </button>
+  </div>
+</div>
+
+<!-- ================= JAVASCRIPT SYSTEM ================= -->
+<script>
+let currentSlide = 1;
+const totalSlides = 9;
+let soundEnabled = true;
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+/* Web Audio Synthesizer */
+function playSound(type) {
+  if (!soundEnabled) return;
+  try {
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const o = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    o.connect(g);
+    g.connect(audioCtx.destination);
+    const now = audioCtx.currentTime;
+
+    if (type === 'correct') {
+      o.type = 'sine';
+      o.frequency.setValueAtTime(523, now);
+      o.frequency.exponentialRampToValueAtTime(659, now + 0.15);
+      g.gain.setValueAtTime(0.1, now);
+      g.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+      o.start();
+      o.stop(now + 0.3);
+    } else if (type === 'wrong') {
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(180, now);
+      o.frequency.linearRampToValueAtTime(110, now + 0.2);
+      g.gain.setValueAtTime(0.1, now);
+      g.gain.exponentialRampToValueAtTime(0.01, now + 0.25);
+      o.start();
+      o.stop(now + 0.25);
+    } else if (type === 'tick') {
+      o.type = 'sine';
+      o.frequency.setValueAtTime(680, now);
+      g.gain.setValueAtTime(0.06, now);
+      g.gain.exponentialRampToValueAtTime(0.005, now + 0.06);
+      o.start();
+      o.stop(now + 0.06);
+    } else {
+      o.type = 'triangle';
+      o.frequency.setValueAtTime(360, now);
+      o.frequency.exponentialRampToValueAtTime(720, now + 0.08);
+      g.gain.setValueAtTime(0.1, now);
+      g.gain.exponentialRampToValueAtTime(0.01, now + 0.08);
+      o.start();
+      o.stop(now + 0.08);
+    }
+  } catch (e) {}
+}
+
+function toggleAudio() {
+  soundEnabled = !soundEnabled;
+  const iconHtml = soundEnabled ? '<i class="fa-solid fa-volume-high"></i>' : '<i class="fa-solid fa-volume-xmark"></i>';
+  const topAudioBtn = document.getElementById('top-audio-btn');
+  const stageAudioBtn = document.getElementById('audio-btn');
+  if (topAudioBtn) topAudioBtn.innerHTML = soundEnabled ? '<i class="fa-solid fa-volume-high text-base"></i>' : '<i class="fa-solid fa-volume-xmark text-base"></i>';
+  if (stageAudioBtn) stageAudioBtn.innerHTML = iconHtml;
+}
+
+/* Confetti Celebrations */
+function triggerSuccessConfetti() {
+  playSound('correct');
+  if (typeof confetti === 'function') {
+    confetti({ particleCount: 75, spread: 60, origin: { y: 0.6 } });
+  }
+}
+
+function triggerGrandCelebration() {
+  playSound('correct');
+  if (typeof confetti === 'function') {
+    confetti({
+      particleCount: 150,
+      spread: 90,
+      origin: { y: 0.5 },
+      colors: ['#5E48C4', '#FFD071', '#59E4FB', '#ED5661', '#10B981']
+    });
+    setTimeout(() => {
+      confetti({ particleCount: 90, angle: 60, spread: 55, origin: { x: 0 } });
+      confetti({ particleCount: 90, angle: 120, spread: 55, origin: { x: 1 } });
+    }, 250);
+  }
+}
+
+/* Navigation System */
+function initHeaderDots() {
+  const c = document.getElementById('header-dots-container');
+  if (!c) return;
+  c.innerHTML = '';
+  for (let i = 1; i <= totalSlides; i++) {
+    const d = document.createElement('div');
+    d.className = 'dot-indicator ' + (i === 1 ? 'active' : '');
+    d.onclick = () => goToSlide(i);
+    c.appendChild(d);
+  }
+}
+
+function updateSlideDisplay() {
+  document.querySelectorAll('.slide-panel').forEach((p, i) => p.classList.toggle('active', i + 1 === currentSlide));
+  document.querySelectorAll('.dot-indicator').forEach((d, i) => d.classList.toggle('active', i + 1 === currentSlide));
+
+  const counterPill = document.getElementById('slide-counter-pill');
+  const dropdown = document.getElementById('slide-dropdown');
+  const prevBtn = document.getElementById('prev-btn');
+  const nextBtn = document.getElementById('next-btn');
+  const nextBtnText = document.getElementById('next-btn-text');
+  const nextBtnIcon = document.getElementById('next-btn-icon');
+
+  if (counterPill) counterPill.innerText = `Slide ${currentSlide} / ${totalSlides}`;
+  if (dropdown) dropdown.value = currentSlide;
+  if (prevBtn) prevBtn.disabled = currentSlide === 1;
+
+  if (nextBtn && nextBtnText && nextBtnIcon) {
+    if (currentSlide === totalSlides) {
+      nextBtnText.innerText = 'Finish';
+      nextBtnIcon.className = 'fa-solid fa-flag-checkered';
+      nextBtn.classList.add('finish-btn');
+    } else {
+      nextBtnText.innerText = 'Next';
+      nextBtnIcon.className = 'fa-solid fa-arrow-right';
+      nextBtn.classList.remove('finish-btn');
+    }
+  }
+}
+
+function handleNextOrFinish() {
+  if (currentSlide === totalSlides) {
+    triggerGrandCelebration();
+  } else {
+    nextSlide();
+  }
+}
+
+function nextSlide() {
+  if (currentSlide < totalSlides) {
+    currentSlide++;
+    updateSlideDisplay();
+    playSound('pop');
+  }
+}
+
+function prevSlide() {
+  if (currentSlide > 1) {
+    currentSlide--;
+    updateSlideDisplay();
+    playSound('pop');
+  }
+}
+
+function goToSlide(n) {
+  if (n >= 1 && n <= totalSlides) {
+    currentSlide = n;
+    updateSlideDisplay();
+    playSound('pop');
+  }
+}
+
+function fitStageToScreen() {
+  const stage = document.querySelector('.slide-stage');
+  const nav = document.querySelector('.nav-bar');
+  if (!stage) return;
+  const availableWidth = window.innerWidth - 32;
+  if (availableWidth < 1280) {
+    const scale = availableWidth / 1280;
+    stage.style.transform = `scale(${scale})`;
+    stage.style.marginBottom = `-${720 * (1 - scale)}px`;
+    if (nav) nav.style.transform = `scale(${scale})`;
+  } else {
+    stage.style.transform = 'none';
+    stage.style.marginBottom = '0px';
+    if (nav) nav.style.transform = 'none';
+  }
+}
+
+/* SLIDE 3: INTERACTIVE GAME STATE SIMULATOR (CHARACTER + TARGET + BOUNDARY) */
+let gsHeroX = 90;
+let gsHeroY = 90;
+let gsStarX = 290;
+let gsStarY = 90;
+let gsScore = 0;
+let gsGameOver = false;
+
+function moveGsHero(dx, dy) {
+  if (gsGameOver) {
+    playSound('wrong');
+    return;
+  }
+
+  playSound('pop');
+  gsHeroX += dx;
+  gsHeroY += dy;
+
+  const heroEl = document.getElementById('gs-hero');
+  if (heroEl) {
+    heroEl.style.left = `${gsHeroX}px`;
+    heroEl.style.top = `${gsHeroY}px`;
+  }
+
+  // Check if character hit the red boundary
+  if (gsHeroX <= 6 || gsHeroX >= 565 || gsHeroY <= 6 || gsHeroY >= 170) {
+    gsGameOver = true;
+    playSound('wrong');
+    const badge = document.getElementById('gs-state-badge');
+    if (badge) {
+      badge.innerText = 'game_over = True';
+      badge.className = 'text-rose-400 font-mono font-bold';
+    }
+    document.getElementById('gs-gameover-overlay')?.classList.remove('hidden');
+    const fb = document.getElementById('gs-feedback-bar');
+    if (fb) {
+      fb.className = 'bg-rose-950/90 p-2 rounded-xl border border-rose-500 text-center text-xs font-mono text-rose-300 mt-2';
+      fb.innerHTML = 'Boundary hit! <code class="text-white font-bold">game_over = True</code> — the game stopped and movement is locked!';
+    }
+    return;
+  }
+
+  // Check if character hit the star object
+  if (Math.abs(gsHeroX - gsStarX) < 34 && Math.abs(gsHeroY - gsStarY) < 34) {
+    gsScore += 1;
+    playSound('correct');
+    document.getElementById('gs-score-hud').innerText = `Score: ${gsScore}`;
+
+    // Reposition star safely inside boundaries
+    const spots = [
+      { x: 180, y: 55 },
+      { x: 390, y: 115 },
+      { x: 140, y: 125 },
+      { x: 430, y: 55 },
+      { x: 290, y: 90 }
+    ];
+    const nextSpot = spots[gsScore % spots.length];
+    gsStarX = nextSpot.x;
+    gsStarY = nextSpot.y;
+
+    const starEl = document.getElementById('gs-star');
+    if (starEl) {
+      starEl.style.left = `${gsStarX}px`;
+      starEl.style.top = `${gsStarY}px`;
+    }
+
+    const fb = document.getElementById('gs-feedback-bar');
+    if (fb) {
+      fb.className = 'bg-emerald-950/90 p-2 rounded-xl border border-emerald-500 text-center text-xs font-mono text-emerald-300 mt-2';
+      fb.innerHTML = `Star collected! <code class="text-white font-bold">game_over = False</code> — game is still running (Score: ${gsScore})!`;
+    }
+  }
+}
+
+function resetGsDemo() {
+  gsHeroX = 90;
+  gsHeroY = 90;
+  gsStarX = 290;
+  gsStarY = 90;
+  gsScore = 0;
+  gsGameOver = false;
+
+  const heroEl = document.getElementById('gs-hero');
+  if (heroEl) {
+    heroEl.style.left = '90px';
+    heroEl.style.top = '90px';
+  }
+  const starEl = document.getElementById('gs-star');
+  if (starEl) {
+    starEl.style.left = '290px';
+    starEl.style.top = '90px';
+  }
+  document.getElementById('gs-score-hud').innerText = 'Score: 0';
+  document.getElementById('gs-gameover-overlay')?.classList.add('hidden');
+
+  const badge = document.getElementById('gs-state-badge');
+  if (badge) {
+    badge.innerText = 'game_over = False';
+    badge.className = 'text-emerald-400 font-mono font-bold';
+  }
+
+  const fb = document.getElementById('gs-feedback-bar');
+  if (fb) {
+    fb.className = 'bg-black p-2 rounded-xl border border-slate-800 text-center text-xs font-mono text-emerald-300 mt-2';
+    fb.innerHTML = 'Game is active (<code class="text-white">game_over = False</code>). Hit ⭐ to score, or hit the red edge to stop!';
+  }
+  playSound('pop');
+}
+
+/* SLIDE 4: WHY ARE TIMERS IMPORTANT? */
+function toggleWhyTimerOption(btn, isCorrect) {
+  const badge = btn.querySelector('.why-badge');
+  if (isCorrect) {
+    if (!btn.classList.contains('selected-correct')) {
+      btn.classList.add('selected-correct');
+      if (badge) badge.innerText = '✅ Yes!';
+      playSound('correct');
+    }
+  } else {
+    btn.classList.add('selected-wrong');
+    if (badge) badge.innerText = '❌ Nope';
+    playSound('wrong');
+  }
+
+  const foundCount = document.querySelectorAll('#slide-4 .quiz-option.selected-correct').length;
+  const countEl = document.getElementById('why-timer-count');
+  if (countEl) countEl.innerText = `${foundCount} / 4`;
+  if (foundCount === 4) {
+    const fb = document.getElementById('why-timer-feedback');
+    if (fb) {
+      fb.className = 'bg-emerald-50 border-2 border-emerald-400 p-2.5 rounded-xl text-xs font-bold text-emerald-800 text-center';
+      fb.innerHTML = '🎉 Awesome! You found all 4 real reasons games use timers!';
+    }
+    triggerSuccessConfetti();
+  }
+}
+
+/* SLIDE 5: LOGIC QUIZ */
+function checkLogicQuiz(btn, isCorrect) {
+  const row = btn.parentElement;
+  row.querySelectorAll('.quiz-option').forEach(b => b.classList.remove('selected-correct', 'selected-wrong'));
+  if (isCorrect) {
+    btn.classList.add('selected-correct');
+    playSound('correct');
+  } else {
+    btn.classList.add('selected-wrong');
+    playSound('wrong');
+  }
+}
+
+/* SLIDE 6: INTERACTIVE TIMER SIMULATOR & CLICKABLE CODE EXPLAINER */
+let simTimeLeft = 30;
+let simTimerHandle = null;
+
+const timerCodeExplanations = {
+  init: '<strong class="text-cyan-300">Setup &amp; Game State:</strong> <code class="font-mono text-amber-300">time_left</code> sets the starting seconds. <code class="font-mono text-rose-400">game_over = False</code> tells Pygame Zero the game is NOT over yet—so the player can move and play normally until time runs out!',
+  reduce: '<strong class="text-emerald-400">Reducing the Timer:</strong> <code class="font-mono text-yellow-300">update_timer()</code> uses <code class="font-mono text-cyan-300">global</code> so it can modify <code class="font-mono text-cyan-300">time_left</code>. While <code class="font-mono text-cyan-300">time_left &gt; 0</code>, it subtracts <code class="font-mono text-emerald-400">1</code> each tick.',
+  stop: '<strong class="text-rose-400">Stopping the Game:</strong> When <code class="font-mono text-cyan-300">time_left &lt;= 0</code>, we lock <code class="font-mono text-rose-300">time_left = 0</code>, switch <code class="font-mono text-rose-300">game_over = True</code> to show Game Over, and call <code class="font-mono text-rose-400">clock.unschedule(update_timer)</code> to stop the clock.',
+  schedule: '<strong class="text-yellow-300">Clock Scheduling:</strong> <code class="font-mono text-cyan-300">clock.schedule_interval(update_timer, 1.0)</code> tells Pygame Zero to automatically run <code class="font-mono text-yellow-300">update_timer()</code> every 1.0 second (or faster/slower based on the interval).'
+};
+
+function explainTimerCode(sectionKey) {
+  playSound('pop');
+  const statusBox = document.getElementById('s6-sim-status');
+  if (statusBox && timerCodeExplanations[sectionKey]) {
+    statusBox.innerHTML = timerCodeExplanations[sectionKey];
+  }
+}
+
+function setTimerPreset() {
+  resetTimerSim();
+}
+
+function changeIntervalSpeed() {
+  if (simTimerHandle !== null) {
+    clearInterval(simTimerHandle);
+    simTimerHandle = null;
+    startTimerSim();
+  } else {
+    playSound('pop');
+  }
+}
+
+function startTimerSim() {
+  if (simTimerHandle !== null) return;
+  if (simTimeLeft <= 0) {
+    resetTimerSim();
+  }
+
+  const intervalMs = parseInt(document.getElementById('s6-interval-select').value);
+  const startBtn = document.getElementById('s6-start-btn');
+  const badge = document.getElementById('s6-state-badge');
+  const reduceBox = document.getElementById('s6-code-reduce');
+  const scheduleBox = document.getElementById('s6-code-schedule');
+  const stopBox = document.getElementById('s6-code-stop');
+  const statusBox = document.getElementById('s6-sim-status');
+
+  startBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i> Running...';
+  badge.innerText = 'COUNTING DOWN';
+  badge.className = 'text-emerald-400 font-mono font-bold';
+
+  stopBox.classList.remove('code-highlight-danger');
+  reduceBox.classList.add('code-highlight-active');
+  scheduleBox.classList.add('code-highlight-active');
+
+  simTimerHandle = setInterval(() => {
+    if (simTimeLeft > 0) {
+      simTimeLeft -= 1;
+      playSound('tick');
+
+      const screenTimer = document.getElementById('s6-screen-timer');
+      screenTimer.innerText = `Time Left: ${simTimeLeft}`;
+      if (simTimeLeft <= 5 && simTimeLeft > 0) {
+        screenTimer.className = 'font-mono font-extrabold text-3xl text-rose-400 transition-all';
+      }
+
+      statusBox.innerHTML = `<span class="text-emerald-400 font-bold">Active (Green):</span> Running <code class="font-mono text-yellow-300">update_timer()</code> ➔ <code class="font-mono text-emerald-400">time_left = ${simTimeLeft}</code> (<code class="font-mono text-slate-300">game_over = False</code>)`;
+    }
+
+    if (simTimeLeft <= 0) {
+      clearInterval(simTimerHandle);
+      simTimerHandle = null;
+
+      reduceBox.classList.remove('code-highlight-active');
+      scheduleBox.classList.remove('code-highlight-active');
+      stopBox.classList.add('code-highlight-danger');
+
+      badge.innerText = 'GAME OVER';
+      badge.className = 'text-rose-400 font-mono font-bold';
+      document.getElementById('s6-gameover-banner').classList.remove('hidden');
+      startBtn.innerHTML = '<i class="fa-solid fa-play mr-1"></i> Start Timer';
+
+      statusBox.innerHTML = `<span class="text-rose-400 font-bold">time_left &lt;= 0!</span> <code class="font-mono text-rose-300">time_left = 0</code>, <code class="font-mono text-rose-300">game_over = True</code> &amp; <code class="font-mono text-rose-300">clock.unschedule(update_timer)</code> executed!`;
+      playSound('wrong');
+    }
+  }, intervalMs);
+}
+
+function resetTimerSim() {
+  if (simTimerHandle !== null) {
+    clearInterval(simTimerHandle);
+    simTimerHandle = null;
+  }
+
+  const presetVal = parseInt(document.getElementById('s6-timer-preset').value);
+  simTimeLeft = presetVal;
+
+  document.getElementById('s6-code-init-val').innerText = presetVal;
+  const screenTimer = document.getElementById('s6-screen-timer');
+  screenTimer.innerText = `Time Left: ${simTimeLeft}`;
+  screenTimer.className = 'font-mono font-extrabold text-3xl text-alphagen-yellow transition-all';
+
+  document.getElementById('s6-gameover-banner').classList.add('hidden');
+  document.getElementById('s6-state-badge').innerText = 'READY';
+  document.getElementById('s6-state-badge').className = 'text-alphagen-cyan font-mono';
+  document.getElementById('s6-start-btn').innerHTML = '<i class="fa-solid fa-play mr-1"></i> Start Timer';
+
+  document.getElementById('s6-code-reduce').classList.remove('code-highlight-active');
+  document.getElementById('s6-code-schedule').classList.remove('code-highlight-active');
+  document.getElementById('s6-code-stop').classList.remove('code-highlight-danger');
+
+  document.getElementById('s6-sim-status').innerHTML = '<strong class="text-alphagen-yellow"><i class="fa-solid fa-hand-pointer mr-1"></i> Tip:</strong> Click any code block above to learn what it does (including why <code class="font-mono text-rose-400">game_over = False</code>!), or click <strong>Start Timer</strong>!';
+  playSound('pop');
+}
+
+/* CHECKLIST TOGGLER (Challenges I & II) */
+function toggleChallengeCheck(cardId, groupPrefix, total) {
+  playSound('pop');
+  const card = document.getElementById(cardId);
+  if (!card) return;
+  card.classList.toggle('checked');
+
+  let checked = 0;
+  for (let i = 1; i <= total; i++) {
+    if (document.getElementById(`${groupPrefix}-${i}`)?.classList.contains('checked')) {
+      checked++;
+    }
+  }
+  const cEl = document.getElementById(`${groupPrefix}-count`);
+  if (cEl) cEl.innerText = `${checked} / ${total}`;
+  if (checked === total) triggerSuccessConfetti();
+}
+
+/* SLIDE 9: FINAL QUIZ */
+function checkFinalQuiz(btn, isCorrect) {
+  const row = btn.parentElement;
+  row.querySelectorAll('.quiz-option').forEach(b => b.classList.remove('selected-correct', 'selected-wrong'));
+  if (isCorrect) {
+    btn.classList.add('selected-correct');
+    playSound('correct');
+  } else {
+    btn.classList.add('selected-wrong');
+    playSound('wrong');
+  }
+}
+
+/* Global Listeners & Keyboard Hook */
+document.addEventListener('keydown', e => {
+  if (['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
+  if (e.key === 'ArrowRight') handleNextOrFinish();
+  if (e.key === 'ArrowLeft') prevSlide();
+});
+
+window.addEventListener('resize', fitStageToScreen);
+
+window.addEventListener('DOMContentLoaded', () => {
+  currentSlide = 1;
+  initHeaderDots();
+  updateSlideDisplay();
+  fitStageToScreen();
+});
+</script>
+</body>
+</html>
